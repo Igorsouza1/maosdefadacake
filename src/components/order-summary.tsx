@@ -16,7 +16,7 @@ export function OrderSummary({ total, itemCount, onViewCart }: OrderSummaryProps
         <p className="text-sm text-gray-500">Total do Pedido</p>
         <p className="font-bold text-rose-800 text-lg">R$ {total.toFixed(2).replace(".", ",")}</p>
       </div>
-      <Button onClick={onViewCart} className="bg-rose-500 hover:bg-rose-600 rounded-full px-6">
+      <Button onClick={onViewCart} className="bg-cherry-500 hover:bg-cherry-600 rounded-full px-6">
         <ShoppingBag className="w-4 h-4 mr-2" />
         Ver Sacola
         {itemCount > 0 && (

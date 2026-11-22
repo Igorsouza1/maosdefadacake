@@ -4,17 +4,14 @@ import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { format, addDays } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { CalendarIcon, ChevronDown, MapPin, Store, Truck } from "lucide-react"
+import { ArrowLeft, CalendarIcon, MapPin, Plus, Store, Truck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Separator } from "@/components/ui/separator"
 import { useCart } from "@/context/cart-context"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { AddressDialog, type Address } from "@/components/address-dialog"
-import { Badge } from "@/components/ui/badge"
 
 // ========================= CONSTANTES =========================
 const DELIVERY_FEE = 20.0
@@ -27,70 +24,29 @@ const DELIVERY_HOURS = ["13:30", "17:30", "18:00", "19:00"]
 const PICKUP_HOURS = ["11:00", "12:00", "15:00", "18:00", "19:00"]
 
 const ADDRESS_STORAGE_KEY = "user-delivery-address"
+const DELIVERY_TYPE_STORAGE_KEY = "user-delivery-type"
 
-// ========================= HELPERS NOVOS =========================
-function buildWhatsAppUrl(phone: string, text: string) {
-  const digits = phone.replace(/\D/g, "")
-  const encoded = encodeURIComponent(text)
-  return {
-    waMe: `https://wa.me/${digits}?text=${encoded}`,
-    waScheme: `whatsapp://send?phone=${digits}&text=${encoded}`,
-    webWhats: `https://web.whatsapp.com/send?phone=${digits}&text=${encoded}`,
-  }
-}
-
-// Abre o WhatsApp evitando bloqueios de pop-up
-function openWhatsAppSafely(urls: { waMe: string; waScheme: string; webWhats: string }) {
-  // Pré-abre uma aba sincronamente (mais difícil de ser bloqueada)
-  const win = window.open("", "_blank")
-
-  // 1) Tenta wa.me
-  try {
-    if (win) {
-      win.location.href = urls.waMe
-      return true
-    } else {
-      window.location.href = urls.waMe
-      return true
-    }
-  } catch {}
-
-  // 2) Tenta esquema nativo (bom em iOS/Android)
-  try {
-    if (win) {
-      win.location.href = urls.waScheme
-      return true
-    } else {
-      window.location.href = urls.waScheme
-      return true
-    }
-  } catch {}
-
-  // 3) Tenta Web WhatsApp (desktop)
-  try {
-    if (win) {
-      win.location.href = urls.webWhats
-      return true
-    } else {
-      window.location.href = urls.webWhats
-      return true
-    }
-  } catch {}
-
-  return false
+// whatsapp:// abre o app direto (sem a página "Continuar para a conversa" do wa.me).
+// Se o app não existir (ex.: PC sem WhatsApp), nada acontece e a tela de "Falta só enviar!"
+// oferece o link https, que funciona em qualquer lugar.
+function buildWhatsAppUrl(phone: string, text: string, web = false) {
+  const query = `phone=${phone.replace(/\D/g, "")}&text=${encodeURIComponent(text)}`
+  return web ? `https://api.whatsapp.com/send?${query}` : `whatsapp://send?${query}`
 }
 
 // ========================= COMPONENTE =========================
 export default function CheckoutPage() {
   const router = useRouter()
-  const { items, totalPrice, clearCart } = useCart()
+  const { items, totalPrice, clearCart, loaded } = useCart()
   const [deliveryType, setDeliveryType] = useState<"delivery" | "pickup">("delivery")
   const [date, setDate] = useState<Date | undefined>(undefined)
   const [time, setTime] = useState<string | undefined>(undefined)
-  const [timeOpen, setTimeOpen] = useState(false)
+  const [dateOpen, setDateOpen] = useState(false)
   const [address, setAddress] = useState<Address | null>(null)
   const [isAddressDialogOpen, setIsAddressDialogOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // Pedido finalizado: guarda a mensagem para reenviar/copiar se o WhatsApp não abrir
+  const [sentMessage, setSentMessage] = useState<string | null>(null)
 
   // Verificar se algum produto tem entrega gratuita
   const hasFreeDelivery = useMemo(() => {
@@ -107,17 +63,30 @@ export default function CheckoutPage() {
     setTime(undefined)
   }, [deliveryType])
 
-  // Carregar endereço do localStorage quando o componente montar
+  // Carrinho vazio (e pedido não enviado): volta para a loja. Navegar só em efeito, nunca no render
+  const cartEmpty = loaded && items.length === 0 && !sentMessage
   useEffect(() => {
-    const storedAddress = localStorage.getItem(ADDRESS_STORAGE_KEY)
-    if (storedAddress) {
-      try {
-        setAddress(JSON.parse(storedAddress))
-      } catch (error) {
-        console.error("Erro ao carregar endereço:", error)
-      }
+    if (cartEmpty) router.replace("/")
+  }, [cartEmpty, router])
+
+  // Carrega o que a pessoa usou da última vez (endereço e forma de receber)
+  useEffect(() => {
+    try {
+      const storedAddress = localStorage.getItem(ADDRESS_STORAGE_KEY)
+      if (storedAddress) setAddress(JSON.parse(storedAddress))
+      const storedType = localStorage.getItem(DELIVERY_TYPE_STORAGE_KEY)
+      if (storedType === "delivery" || storedType === "pickup") setDeliveryType(storedType)
+    } catch (error) {
+      console.error("Erro ao carregar dados salvos:", error)
     }
   }, [])
+
+  const chooseDeliveryType = (type: "delivery" | "pickup") => {
+    setDeliveryType(type)
+    try {
+      localStorage.setItem(DELIVERY_TYPE_STORAGE_KEY, type)
+    } catch {}
+  }
 
   // Data mínima é amanhã (não permitir pedidos para o mesmo dia)
   const minDate = addDays(new Date(), 1)
@@ -153,7 +122,11 @@ export default function CheckoutPage() {
       if (address.complement) {
         message += `${address.complement}\n`
       }
-      message += `${address.neighborhood}\n\n`
+      message += `${address.neighborhood}\n`
+      if (address.location) {
+        message += `Mapa: https://maps.google.com/?q=${address.location.lat},${address.location.lng}\n`
+      }
+      message += `\n`
     }
 
     message += `*ITENS DO PEDIDO:*\n\n`
@@ -199,8 +172,7 @@ export default function CheckoutPage() {
     return message
   }
 
-  // >>> ALTERADO: abre WhatsApp antes do await (evita bloqueio) e tenta múltiplos esquemas
-  const handleFinishOrder = async () => {
+  const handleFinishOrder = () => {
     if (!date) {
       toast.error("Por favor, selecione uma data para o pedido")
       return
@@ -215,23 +187,13 @@ export default function CheckoutPage() {
     }
 
     setIsSubmitting(true)
+    const message = formatWhatsAppMessage()
 
-    // 1) Monta mensagem antes de qualquer await
-    const whatsappMessage = formatWhatsAppMessage()
-    if (!whatsappMessage) {
-      toast.error("Não foi possível montar a mensagem do WhatsApp. Verifique data e horário.")
-      setIsSubmitting(false)
-      return
-    }
-
-    const urls = buildWhatsAppUrl(WHATSAPP_NUMBER, whatsappMessage)
-
-    // 2) Abre WhatsApp sincronamente (minimiza bloqueio de pop-up)
-    const opened = openWhatsAppSafely(urls)
-
-    // 3) Em paralelo, registra o pedido (não bloqueia o WhatsApp)
-    try {
-      const orderData = {
+    // Registra na planilha sem bloquear; keepalive mantém o envio mesmo saindo da página
+    fetch("/api/submit-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         deliveryType,
         date: format(date, "dd/MM/yyyy"),
         time,
@@ -239,264 +201,221 @@ export default function CheckoutPage() {
         items,
         totalPrice,
         deliveryFee,
-      }
+      }),
+      keepalive: true,
+    }).catch((error) => console.error("Erro ao registrar pedido:", error))
 
-      const response = await fetch("/api/submit-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderData),
-      })
-
-      if (!response.ok) {
-        throw new Error("Falha ao registrar o pedido na planilha.")
-      }
-    } catch (error) {
-      console.error("Erro ao enviar pedido:", error)
-      toast.error("Seu pedido abriu no WhatsApp, mas houve erro ao registrar na planilha.")
-    }
-
-    // 4) Feedback + limpeza
-    toast.success("Pedido finalizado com sucesso!", {
-      description: `Seu pedido será ${
-        deliveryType === "delivery"
-          ? `entregue em ${address?.street}, ${address?.number}`
-          : "disponível para retirada na loja"
-      } em ${format(date, "dd/MM/yyyy")} às ${time}.`,
-      duration: 5000,
-    })
-
+    setSentMessage(message)
     clearCart()
-    setIsSubmitting(false)
+    // Mesma aba, sem pop-up: funciona em Safari, Chrome e navegadores do Instagram/Facebook
+    window.location.href = buildWhatsAppUrl(WHATSAPP_NUMBER, message)
+  }
 
-    // 5) Fallback caso o pop-up tenha sido bloqueado
-    if (!opened) {
-      window.location.href = urls.waMe
-    } else {
-      setTimeout(() => router.push("/"), 300)
+  const copyOrder = async () => {
+    try {
+      await navigator.clipboard.writeText(sentMessage ?? "")
+      toast.success("Pedido copiado! Cole na conversa do WhatsApp.")
+    } catch {
+      toast.error("Não foi possível copiar. Selecione o texto abaixo e copie.")
     }
   }
 
-  if (items.length === 0) {
-    router.push("/")
-    return null
+  if (sentMessage) {
+    return (
+      <div className="min-h-screen bg-gray-50 px-4 py-10">
+        <div className="max-w-lg mx-auto text-center space-y-4">
+          <h1 className="text-2xl font-bold text-rose-800">Falta só enviar!</h1>
+          <p className="text-gray-600">
+            Seu pedido só é confirmado depois que a mensagem for enviada no WhatsApp. Se o WhatsApp não abriu, toque no
+            botão abaixo.
+          </p>
+          <a
+            href={buildWhatsAppUrl(WHATSAPP_NUMBER, sentMessage, true)}
+            className="block w-full rounded-lg bg-green-600 py-4 text-lg font-semibold text-white hover:bg-green-700"
+          >
+            Enviar pedido no WhatsApp
+          </a>
+          <Button variant="outline" className="w-full h-12 border-rose-200 text-rose-700" onClick={copyOrder}>
+            Copiar pedido
+          </Button>
+          <p className="text-xs text-gray-500">
+            Não abriu? Copie o pedido e mande para (67) 99618-4308.
+          </p>
+          <pre className="whitespace-pre-wrap text-left text-sm bg-white border rounded-lg p-3 select-all">
+            {sentMessage}
+          </pre>
+          <Button variant="ghost" className="text-rose-600" onClick={() => router.push("/")}>
+            Voltar para a loja
+          </Button>
+        </div>
+      </div>
+    )
   }
+
+  if (!loaded || items.length === 0) return null
+
+  const money = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`
+  const total = totalPrice + deliveryFee
+
+  // O botão diz o que falta, assim ninguém precisa adivinhar
+  const missing =
+    deliveryType === "delivery" && !address
+      ? "Adicione o endereço"
+      : !date
+        ? "Escolha o dia"
+        : !time
+          ? "Escolha o horário"
+          : null
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-24">
-      <div className="max-w-lg mx-auto pt-6 px-4">
-        {/* Cabeçalho */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-rose-800">Finalizar Pedido</h1>
-          <p className="text-gray-500">Escolha como deseja receber seu pedido</p>
+    <div className="min-h-screen bg-gray-50 pb-36">
+      {/* Topo com voltar */}
+      <header className="sticky top-0 z-10 bg-white border-b">
+        <div className="max-w-lg mx-auto flex items-center gap-2 px-2 h-14">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
+            aria-label="Voltar"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <h1 className="text-lg font-semibold text-rose-800">Finalizar pedido</h1>
         </div>
+      </header>
 
-        {/* Retirar na Loja / Endereço de Entrega */}
-        <div className="mb-6">
-          <h2 className="text-rose-600 font-medium mb-2">
-            {deliveryType === "pickup" ? "Retirar na Loja" : "Endereço de Entrega"}
-          </h2>
-          <div className="flex items-center justify-between bg-white p-3 rounded-lg border border-gray-100">
-            <div className="flex items-center gap-3">
-              {deliveryType === "pickup" ? (
-                <>
-                  <Store className="text-rose-500 w-5 h-5" />
-                  <div>
-                    <p className="font-medium">R. Barão de Melgaço, 773 - Universitário, Corumbá - MS</p>
-                  </div>
-                </>
-              ) : address ? (
-                <>
-                  <MapPin className="text-rose-500 w-5 h-5" />
-                  <div>
-                    <p className="font-medium">
-                      {address.street}, {address.number}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {address.complement ? `${address.complement}, ` : ""}
-                      {address.neighborhood}
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <p className="text-gray-500">Nenhum endereço cadastrado</p>
-              )}
-            </div>
-            {deliveryType === "delivery" && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-rose-600 border-rose-200"
-                onClick={() => setIsAddressDialogOpen(true)}
+      <div className="max-w-lg mx-auto px-4 pt-6 space-y-8">
+        {/* 1. Como receber */}
+        <section>
+          <h2 className="font-semibold text-gray-900 mb-3">Como você quer receber?</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {(
+              [
+                { value: "delivery", label: "Entrega", icon: Truck, note: hasFreeDelivery ? "Grátis" : money(DELIVERY_FEE) },
+                { value: "pickup", label: "Retirar na loja", icon: Store, note: "Grátis" },
+              ] as const
+            ).map(({ value, label, icon: Icon, note }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => chooseDeliveryType(value)}
+                className={cn(
+                  "flex flex-col items-center gap-1 rounded-xl border-2 bg-white p-4 transition-colors",
+                  deliveryType === value ? "border-cherry-500 bg-cherry-50" : "border-gray-200",
+                )}
               >
-                {address ? "Trocar" : "Adicionar"}
-              </Button>
+                <Icon className={cn("h-6 w-6", deliveryType === value ? "text-rose-600" : "text-gray-400")} />
+                <span className="font-medium">{label}</span>
+                <span className="text-xs text-gray-500">{note}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Endereço logo abaixo da escolha */}
+          <div className="mt-3">
+            {deliveryType === "pickup" ? (
+              <p className="flex items-start gap-2 text-sm text-gray-600">
+                <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-rose-500" />
+                R. Barão de Melgaço, 773 - Universitário, Corumbá - MS
+              </p>
+            ) : address ? (
+              <button
+                type="button"
+                onClick={() => setIsAddressDialogOpen(true)}
+                className="flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left"
+              >
+                <MapPin className="h-5 w-5 shrink-0 text-rose-500" />
+                <span className="flex-1">
+                  <span className="block font-medium">
+                    {address.street}, {address.number}
+                  </span>
+                  <span className="block text-sm text-gray-500">
+                    {address.complement ? `${address.complement}, ` : ""}
+                    {address.neighborhood}
+                  </span>
+                </span>
+                <span className="text-sm text-rose-600">Trocar</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsAddressDialogOpen(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-rose-300 bg-white p-4 font-medium text-rose-600"
+              >
+                <Plus className="h-5 w-5" />
+                Adicionar endereço
+              </button>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Opções de Entrega */}
-        <div className="mb-6">
-          <h2 className="text-rose-600 font-medium mb-2">Opções de Entrega</h2>
-          <RadioGroup
-            value={deliveryType}
-            onValueChange={(value) => setDeliveryType(value as "delivery" | "pickup")}
-            className="space-y-3"
-          >
-            <label
-              className={cn(
-                "flex justify-between items-center p-4 rounded-lg border cursor-pointer",
-                deliveryType === "delivery" ? "border-rose-400" : "border-gray-200",
-              )}
-            >
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="font-medium text-rose-600">Entrega</p>
-                  {hasFreeDelivery && (
-                    <Badge className="bg-rose-500 text-white px-2 py-0.5 text-xs flex items-center gap-1">
-                      <Truck className="w-3 h-3" />
-                      <span>Grátis</span>
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-sm text-gray-500">Entrega no endereço informado</p>
-              </div>
-              <RadioGroupItem value="delivery" className="text-rose-500" />
-            </label>
+        {/* 2. Quando */}
+        <section>
+          <h2 className="font-semibold text-gray-900 mb-3">Para quando?</h2>
+          <Popover open={dateOpen} onOpenChange={setDateOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn("w-full justify-start h-12 rounded-xl bg-white capitalize", !date && "text-gray-400 normal-case")}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {date ? format(date, "EEEE, d 'de' MMMM", { locale: ptBR }) : "Escolha o dia"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={date}
+                onSelect={(d) => {
+                  setDate(d)
+                  setDateOpen(false)
+                }}
+                fromDate={minDate}
+                locale={ptBR}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
 
-            <label
-              className={cn(
-                "flex justify-between items-center p-4 rounded-lg border cursor-pointer",
-                deliveryType === "pickup" ? "border-rose-400" : "border-gray-200",
-              )}
-            >
-              <div className="flex-1">
-                <p className="font-medium text-rose-600">Retirada na Loja</p>
-                <p className="text-sm text-gray-500">Retire seu pedido na loja</p>
-              </div>
-              <RadioGroupItem value="pickup" className="text-rose-500" />
-            </label>
-          </RadioGroup>
-        </div>
-
-        {/* Data e Hora */}
-        <div className="mb-6 space-y-4">
-          <div>
-            <h2 className="text-rose-600 font-medium mb-2">Escolha a data do pedido</h2>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal border-gray-200 h-12",
-                    !date && "text-gray-400",
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {date ? format(date, "PPP", { locale: ptBR }) : "Selecione uma data"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={date}
-                  onSelect={setDate}
-                  fromDate={minDate}
-                  locale={ptBR}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-
-          <div>
-            <h2 className="text-rose-600 font-medium mb-2">
-              Hora de {deliveryType === "delivery" ? "Entrega" : "Retirada"}
-            </h2>
-            <Popover open={timeOpen} onOpenChange={setTimeOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-between border-gray-200 h-12",
-                    time ? "text-rose-600 font-medium" : "text-gray-400 font-normal",
-                  )}
-                >
-                  {time || "Selecione um horário"}
-                  <ChevronDown className="h-4 w-4 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-full p-0 max-h-[300px] overflow-auto" align="start">
-                <div className="grid grid-cols-2 gap-1 p-1">
-                  {availableHours.map((hour) => (
-                    <div
-                      key={hour}
-                      className={cn(
-                        "p-3 cursor-pointer hover:bg-gray-50 text-center rounded-md",
-                        time === hour && "bg-rose-50 text-rose-600 font-medium",
-                      )}
-                      onClick={() => {
-                        setTime(hour)
-                        setTimeOpen(false)
-                      }}
-                    >
-                      {hour}
-                    </div>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
-            <p className="text-xs text-gray-500 mt-1">
-              {deliveryType === "delivery"
-                ? "Horários disponíveis para entrega."
-                : "Horários disponíveis para retirada."}
-            </p>
-          </div>
-        </div>
-
-        {/* Resumo dos valores */}
-        <div className="mb-6">
-          <h2 className="text-rose-600 font-medium mb-2">Resumo dos valores</h2>
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-gray-600">Subtotal</span>
-              <span className="font-medium">R$ {totalPrice.toFixed(2).replace(".", ",")}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-600">Taxa de Entrega</span>
-              <div className="flex items-center gap-2">
-                {hasFreeDelivery && deliveryType === "delivery" && (
-                  <Badge className="bg-rose-500 text-white px-2 py-0.5 text-xs">Grátis</Badge>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {availableHours.map((hour) => (
+              <button
+                key={hour}
+                type="button"
+                onClick={() => setTime(hour)}
+                className={cn(
+                  "rounded-xl border-2 bg-white py-3 font-medium",
+                  time === hour ? "border-cherry-500 bg-cherry-50 text-rose-700" : "border-gray-200 text-gray-700",
                 )}
-                <span className="font-medium">
-                  {deliveryFee === 0 ? "Grátis" : `R$ ${deliveryFee.toFixed(2).replace(".", ",")}`}
-                </span>
-              </div>
-            </div>
-            <Separator className="my-2" />
-            <div className="flex justify-between text-base font-semibold">
-              <span>Total</span>
-              <span className="text-rose-700">R$ {(totalPrice + deliveryFee).toFixed(2).replace(".", ",")}</span>
-            </div>
+              >
+                {hour}
+              </button>
+            ))}
           </div>
+        </section>
+      </div>
+
+      {/* Rodapé: total + ação principal */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+        <div className="max-w-lg mx-auto p-4 space-y-3">
+          <div className="flex items-baseline justify-between">
+            <span className="text-sm text-gray-500">
+              Total{" "}
+              {deliveryType === "delivery" &&
+                (deliveryFee === 0 ? "· entrega grátis" : `· inclui entrega ${money(deliveryFee)}`)}
+            </span>
+            <span className="text-xl font-bold text-rose-700">{money(total)}</span>
+          </div>
+          <Button
+            className="w-full h-12 rounded-xl bg-cherry-600 hover:bg-cherry-700 text-base"
+            onClick={handleFinishOrder}
+            disabled={isSubmitting}
+          >
+            {missing ?? "Enviar pedido pelo WhatsApp"}
+          </Button>
         </div>
       </div>
 
-      {/* Barra de total e botão de finalizar pedido */}
-      <div className="fixed bottom-0 left-0 right-0 bg-rose-700 text-white p-4 flex justify-between items-center">
-        <div>
-          <p className="text-sm opacity-90">Total do Pedido</p>
-          <p className="font-bold text-xl">R$ {(totalPrice + deliveryFee).toFixed(2).replace(".", ",")}</p>
-        </div>
-        <Button
-          className="bg-white text-rose-700 hover:bg-gray-100 px-6"
-          onClick={handleFinishOrder}
-          disabled={isSubmitting}
-        >
-          {isSubmitting ? "Enviando..." : "Finalizar Pedido"}
-        </Button>
-      </div>
-
-      {/* Dialog para adicionar/editar endereço */}
       <AddressDialog
         open={isAddressDialogOpen}
         onOpenChange={setIsAddressDialogOpen}

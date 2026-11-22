@@ -1,7 +1,9 @@
 "use client"
 
-import { useParams, useRouter } from "next/navigation"
-import { getProductById } from "@/data/products"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
+import { toast } from "sonner"
+import { KIT_FESTA_STEPS, KitFestaProgress, kitStepUrl } from "@/components/kit-festa"
+import { useProducts } from "@/context/products-context"
 import { useFavorites } from "@/hooks/use-favorites"
 import { useCart } from "@/context/cart-context"
 import { OrderFooter } from "@/components/order-footer"
@@ -12,7 +14,8 @@ import { ProductCustomization } from "@/components/product/product-customization
 import { ProductCustomMessage } from "@/components/product/product-custom-message"
 import { useProductCustomization } from "@/hooks/use-product-customization"
 import { addToCart } from "@/services/cart-service"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
+import { CompletePartySheet } from "@/components/product/complete-party-sheet"
 
 // Definir uma interface para o resultado do hook useProductCustomization
 interface ProductCustomizationResult {
@@ -28,6 +31,7 @@ interface ProductCustomizationResult {
   totalSelectedFillings: number
   remainingFillings: number
   isFormValid: boolean
+  missingStep: string | null
   hasFreeDelivery: boolean
   hasFreeTopper: boolean
   gourmetFillingMultiplier: number
@@ -51,6 +55,7 @@ interface PartialProductCustomizationResult {
   totalSelectedFillings: number
   remainingFillings: number
   isFormValid: boolean
+  missingStep: string | null
   hasFreeDelivery: boolean
   hasFreeTopper: boolean
   gourmetFillingMultiplier?: number
@@ -60,14 +65,39 @@ interface PartialProductCustomizationResult {
   handleFillingSelection: (fillingType: "simple" | "gourmet", fillingId: string, isSelected: boolean) => boolean
 }
 
+// Assuntos da tela, na ordem em que a pessoa decide. Tipo não listado cai em "O bolo".
+const OPTION_GROUPS = ["O bolo", "Recheio", "Finalização"]
+const GROUP_BY_TYPE: Record<string, number> = {
+  fillingLayers: 1,
+  simpleFilling: 1,
+  gourmetFilling: 1,
+  filling: 1,
+  topper: 2,
+  additional: 2,
+}
+const groupOf = (type: string) => GROUP_BY_TYPE[type] ?? 0
+
 export default function ProductPage() {
   const params = useParams()
   const router = useRouter()
   const { toggleFavorite, isFavorite } = useFavorites()
-  const { addItem } = useCart()
+  const { addItem, items } = useCart()
+  const [upsellOpen, setUpsellOpen] = useState(false)
 
   const productId = params.id as string
-  const product = getProductById(productId)
+  const searchParams = useSearchParams()
+  // Passo do Kit Festa (-1 = compra normal)
+  const kitStep = searchParams.get("kit") ? KIT_FESTA_STEPS.findIndex((s) => s.productId === productId) : -1
+  const products = useProducts()
+  const product = products.find((p) => p.id === productId)
+
+  // Bolo pede docinho/cupcake: sugere o que ainda não está na sacola
+  const suggestions =
+    product?.category === "Bolo"
+      ? products.filter(
+          (p) => (p.category === "Docinho" || p.category === "Cupcake") && !items.some((i) => i.product.id === p.id),
+        )
+      : []
 
   // Sempre chamar o hook, independente se o produto existe ou não
   // Isso garante que os hooks sejam chamados na mesma ordem
@@ -85,7 +115,7 @@ export default function ProductPage() {
     fillingLayers,
     totalSelectedFillings,
     remainingFillings,
-    isFormValid,
+    missingStep,
     hasFreeDelivery,
     hasFreeTopper,
     gourmetFillingMultiplier,
@@ -121,17 +151,27 @@ export default function ProductPage() {
     })
 
     if (success) {
-      // Redirecionar para a página inicial
-      router.push("/")
+      if (kitStep >= 0) {
+        // Kit: segue para o próximo item; no último vai direto finalizar
+        if (kitStep < KIT_FESTA_STEPS.length - 1) router.push(kitStepUrl(kitStep + 1))
+        else {
+          toast.success("Kit Festa completo!")
+          router.push("/checkout")
+        }
+      } else if (suggestions.length > 0) setUpsellOpen(true)
+      else router.push("/")
     }
   }
+
+  // Títulos por assunto só nos bolos montáveis; produtos simples ficam numa lista direta
+  const showGroups = !!product?.customizationOptions?.some((o) => o.type === "simpleFilling")
 
   // Renderizar mensagem de erro se o produto não existir
   if (!product) {
     return (
       <div className="flex flex-col items-center justify-center h-screen">
         <h1 className="text-2xl font-bold mb-4">Produto não encontrado</h1>
-        <button onClick={() => router.push("/")} className="px-4 py-2 bg-rose-500 text-white rounded">
+        <button onClick={() => router.push("/")} className="px-4 py-2 bg-cherry-500 text-white rounded">
           Voltar para a loja
         </button>
       </div>
@@ -139,7 +179,7 @@ export default function ProductPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-24">
+    <div className="min-h-screen bg-gray-50 pb-36">
       {/* Imagem do produto */}
       <ProductImage
         imageUrl={product.imageUrl}
@@ -148,6 +188,8 @@ export default function ProductPage() {
         hasFreeTopper={hasFreeTopper}
         onBack={() => router.push("/")}
       />
+
+      {kitStep >= 0 && <KitFestaProgress step={kitStep} />}
 
       {/* Informações do produto */}
       <ProductHeader
@@ -160,49 +202,57 @@ export default function ProductPage() {
       {product.quantityConfig && (
         <ProductQuantitySection
           quantityConfig={product.quantityConfig}
-          category={product.category}
           setQuantity={setQuantity}
         />
       )}
 
-      {/* Opções de personalização */}
-      <div className="w-full">
-        {product.customizationOptions?.map((option) => {
-          // Verificar se a opção depende de outra seleção
-          if (option.dependsOn) {
-            const dependencyType = option.dependsOn.type
-            const dependencyValue = option.dependsOn.value
-            const currentValue = customizations[dependencyType] as string
-
-            // Se a dependência não for satisfeita, não mostrar esta opção
-            if (currentValue !== dependencyValue) {
-              return null
-            }
-          }
+      {/* Opções de personalização, agrupadas por assunto (na ordem do cadastro dentro de cada grupo) */}
+      <div className="mx-auto w-full max-w-lg">
+        {(showGroups ? OPTION_GROUPS : [""]).map((group, i) => {
+          const visible = (product.customizationOptions ?? []).filter(
+            (option) =>
+              (!showGroups || groupOf(option.type) === i) &&
+              (!option.dependsOn || customizations[option.dependsOn.type] === option.dependsOn.value),
+          )
+          const isLast = !showGroups || i === OPTION_GROUPS.length - 1
+          if (visible.length === 0 && !isLast) return null
 
           return (
-            <ProductCustomization
-              key={option.type}
-              option={option}
-              customizations={customizations}
-              selectedFillings={selectedFillings}
-              remainingFillings={remainingFillings}
-              totalSelectedFillings={totalSelectedFillings}
-              fillingLayers={fillingLayers}
-              hasFreeTopper={hasFreeTopper}
-              gourmetFillingMultiplier={gourmetFillingMultiplier}
-              handleCustomizationChange={handleCustomizationChange}
-              handleFillingSelection={handleFillingSelection}
-            />
+            <div key={group} className="mt-2 bg-white first:mt-0">
+              {group && <h2 className="px-4 pt-5 text-xs font-bold uppercase tracking-wider text-rose-600">{group}</h2>}
+              <div className="divide-y divide-gray-100">
+                {visible.map((option) => (
+                  <ProductCustomization
+                    key={option.type}
+                    option={option}
+                    customizations={customizations}
+                    selectedFillings={selectedFillings}
+                    remainingFillings={remainingFillings}
+                    totalSelectedFillings={totalSelectedFillings}
+                    fillingLayers={fillingLayers}
+                    hasFreeTopper={hasFreeTopper}
+                    gourmetFillingMultiplier={gourmetFillingMultiplier}
+                    handleCustomizationChange={handleCustomizationChange}
+                    handleFillingSelection={handleFillingSelection}
+                  />
+                ))}
+                {/* Observação sempre fecha a finalização */}
+                {isLast && <ProductCustomMessage customMessage={customMessage} setCustomMessage={setCustomMessage} />}
+              </div>
+            </div>
           )
         })}
-
-        {/* Mensagem personalizada */}
-        <ProductCustomMessage customMessage={customMessage} setCustomMessage={setCustomMessage} />
       </div>
 
       {/* Barra de rodapé com o total e botão de adicionar à sacola */}
-      <OrderFooter totalPrice={totalPrice} onAddToCart={handleAddToCart} isDisabled={!isFormValid} />
+      <OrderFooter totalPrice={totalPrice} onAddToCart={handleAddToCart} missingStep={missingStep} />
+
+      <CompletePartySheet
+        open={upsellOpen}
+        suggestions={suggestions}
+        onPick={(id) => router.push(`/product/${id}`)}
+        onSkip={() => router.push("/")}
+      />
     </div>
   )
 }

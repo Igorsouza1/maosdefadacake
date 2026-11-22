@@ -40,13 +40,13 @@ export function ProductImage({
 
       <div className="absolute top-4 right-4 flex flex-col gap-2">
         {hasFreeDelivery && (
-          <Badge className="bg-rose-500 text-white px-3 py-1 flex items-center gap-1">
+          <Badge className="bg-cherry-500 text-white px-3 py-1 flex items-center gap-1">
             <Truck className="w-3 h-3" />
             <span>Entrega Grátis</span>
           </Badge>
         )}
         {hasFreeTopper && (
-          <Badge className="bg-rose-500 text-white px-3 py-1 flex items-center gap-1">
+          <Badge className="bg-cherry-500 text-white px-3 py-1 flex items-center gap-1">
             <Gift className="w-3 h-3" />
             <span>Topper Grátis</span>
           </Badge>

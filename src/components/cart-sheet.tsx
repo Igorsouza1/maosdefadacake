@@ -52,7 +52,7 @@ export function CartSheet({ cart, onUpdateQuantity, onRemoveItem }: CartSheetPro
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button className="bg-rose-500 hover:bg-rose-600 rounded-full px-6">
+        <Button className="bg-cherry-500 hover:bg-cherry-600 rounded-full px-6">
           <ShoppingBag className="w-4 h-4 mr-2" />
           Ver Sacola
           {itemCount > 0 && (
@@ -107,7 +107,7 @@ export function CartSheet({ cart, onUpdateQuantity, onRemoveItem }: CartSheetPro
 
                           {/* Mostrar badge de entrega gratuita se aplicável */}
                           {item.hasFreeDelivery && (
-                            <Badge className="mt-1 bg-rose-500 text-white px-2 py-0.5 text-xs flex items-center gap-1 w-fit">
+                            <Badge className="mt-1 bg-cherry-500 text-white px-2 py-0.5 text-xs flex items-center gap-1 w-fit">
                               <Truck className="w-3 h-3" />
                               <span>Entrega Grátis</span>
                             </Badge>
@@ -121,7 +121,7 @@ export function CartSheet({ cart, onUpdateQuantity, onRemoveItem }: CartSheetPro
                           <ul className="space-y-1">
                             {item.customizations.map((customization, idx) => (
                               <li key={idx} className="flex items-center text-sm text-gray-700">
-                                <span className="w-2 h-2 bg-rose-500 rounded-full mr-2"></span>
+                                <span className="w-2 h-2 bg-cherry-500 rounded-full mr-2"></span>
                                 {customization.label === "Escolha a Massa" ? (
                                   <span>Massa {customization.value}</span>
                                 ) : customization.label === "Quantidade de Recheio" ? (
@@ -135,7 +135,7 @@ export function CartSheet({ cart, onUpdateQuantity, onRemoveItem }: CartSheetPro
 
                           {item.customMessage && (
                             <div className="mt-2 text-sm text-gray-700">
-                              <span className="w-2 h-2 bg-rose-500 rounded-full mr-2 inline-block"></span>
+                              <span className="w-2 h-2 bg-cherry-500 rounded-full mr-2 inline-block"></span>
                               <span className="italic">&quot;{item.customMessage}&quot;</span>
                             </div>
                           )}
@@ -197,7 +197,7 @@ export function CartSheet({ cart, onUpdateQuantity, onRemoveItem }: CartSheetPro
                       <span className="text-gray-600">Taxa de Entrega</span>
                       <div className="flex items-center gap-2">
                         {hasFreeDelivery ? (
-                          <Badge className="bg-rose-500 text-white px-2 py-0.5 text-xs">Grátis</Badge>
+                          <Badge className="bg-cherry-500 text-white px-2 py-0.5 text-xs">Grátis</Badge>
                         ) : (
                           <span className="font-medium">R$ {deliveryFee.toFixed(2).replace(".", ",")}</span>
                         )}

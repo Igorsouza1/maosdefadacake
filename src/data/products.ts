@@ -39,6 +39,7 @@ export interface Product {
   quantityConfig?: QuantityConfig
   freeDelivery?: boolean // Nova propriedade para entrega gratuita
   freeTopper?: boolean // Nova propriedade para topper gratuito
+  orderCount?: number // Vezes pedido no histórico (preenchido a partir da planilha)
 }
 
 // Opções de personalização comuns que podem ser reutilizadas
@@ -611,15 +612,37 @@ export const products: Product[] = [
 
 export const categories = ["Todos", "Bolo", "Cupcake", "Docinho"]
 
-export function getProductsByCategory(category: string): Product[] {
-  if (category === "Todos") {
-    return products
-  }
-  return products.filter((product) => product.category === category)
+// Listas usadas por vários produtos: na planilha aparecem uma vez só (chave = nome da lista)
+const sharedLists = {
+  cakesizeRedondo, cakeSizeRetangular, cakeSizeMetro, cakeSizeAndar, cakeSizeAcetato,
+  fillingLayersOptions, simpleFillingOptions, gourmetFillingOptions,
+  topperOptions, topperAndar, additionalOptions, cupcakeFillingOptions,
+}
+const sharedListNames = new Map<ProductOption[], string>(
+  Object.entries(sharedLists).map(([name, list]) => [list, name]),
+)
+
+// Chave usada na aba "Precos" da planilha
+export function priceKey(product: Product, option?: ProductCustomizationOption, item?: ProductOption): string {
+  if (!option || !item) return `${product.id}.preco`
+  const list = sharedListNames.get(option.options)
+  return list ? `${list}.${item.id}` : `${product.id}.${option.type}.${item.id}`
 }
 
-export function getProductById(id: string): Product | undefined {
-  return products.find((product) => product.id === id)
+// Produtos com os preços da planilha por cima dos preços do código
+export function withPrices(prices: Record<string, number>): Product[] {
+  const price = (key: string, fallback: number) => prices[key] ?? fallback
+  return products.map((product) => ({
+    ...product,
+    price: price(priceKey(product), product.price),
+    customizationOptions: product.customizationOptions?.map((option) => ({
+      ...option,
+      options: option.options.map((item) => ({
+        ...item,
+        price: price(priceKey(product, option, item), item.price),
+      })),
+    })),
+  }))
 }
 
 export function getSizeMultiplier(sizeId: string): number {

@@ -3,25 +3,20 @@ import { QuantityConfig } from "@/data/products"
 
 interface ProductQuantitySectionProps {
   quantityConfig: QuantityConfig
-  category: string
   setQuantity: (quantity: number) => void
 }
 
 export function ProductQuantitySection({ 
   quantityConfig, 
-  category, 
   setQuantity 
 }: ProductQuantitySectionProps) {
   return (
-    <div className="mb-0">
-      <div className="bg-rose-400 text-white py-3 px-4">
-        <h3 className="font-medium">Quantidade</h3>
-        <p className="text-sm opacity-90">
-          Mínimo: {quantityConfig.minQuantity} {category === "Cupcake" ? "unidades" : "unidades"}
-        </p>
-      </div>
-      <div className="bg-white w-full py-3 px-4 flex justify-between items-center">
-        <span className="font-medium text-gray-800">Selecione a quantidade</span>
+    <section className="px-4 py-5">
+      <div className="flex items-center justify-between rounded-xl border-2 border-gray-200 bg-white px-4 py-3">
+        <div>
+          <h3 className="font-semibold text-gray-900">Quantidade</h3>
+          <p className="text-sm text-gray-500">Mínimo {quantityConfig.minQuantity} unidades</p>
+        </div>
         <QuantitySelector
           minQuantity={quantityConfig.minQuantity}
           maxQuantity={quantityConfig.maxQuantity}
@@ -29,6 +24,6 @@ export function ProductQuantitySection({
           onChange={setQuantity}
         />
       </div>
-    </div>
+    </section>
   )
 }

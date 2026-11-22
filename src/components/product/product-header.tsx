@@ -33,7 +33,7 @@ export function ProductHeader({ product, isFavorite, onToggleFavorite }: Product
           className={`${isFavorite ? "text-rose-500" : "text-gray-400"}`}
           onClick={onToggleFavorite}
         >
-          <Heart className={`w-6 h-6 ${isFavorite ? "fill-rose-500" : ""}`} />
+          <Heart className={`w-6 h-6 ${isFavorite ? "fill-cherry-500" : ""}`} />
         </Button>
       </div>
     </div>

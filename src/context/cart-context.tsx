@@ -37,12 +37,15 @@ interface CartContextType {
   clearCart: () => void
   totalItems: number
   totalPrice: number
+  // true depois de ler o localStorage; antes disso "carrinho vazio" não é confiável
+  loaded: boolean
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([])
+  const [loaded, setLoaded] = useState(false)
 
   // Carregar carrinho do localStorage quando o componente montar
   useEffect(() => {
@@ -56,14 +59,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
       }
     }
+    setLoaded(true)
   }, [])
 
   // Salvar carrinho no localStorage quando mudar
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (loaded) {
       localStorage.setItem("cart", JSON.stringify(items))
     }
-  }, [items])
+  }, [items, loaded])
 
   // Adicionar item ao carrinho
   const addItem = (newItem: CartItem) => {
@@ -152,6 +156,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         clearCart,
         totalItems,
         totalPrice,
+        loaded,
       }}
     >
       {children}

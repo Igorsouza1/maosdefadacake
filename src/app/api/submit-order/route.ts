@@ -69,8 +69,9 @@ export async function POST(request: Request) {
         item.quantity,
         customizationsText,
         item.customMessage || "",
-        (item.totalPrice / item.quantity).toFixed(2), // Valor unitário
-        item.totalPrice.toFixed(2),
+        // No carrinho, item.totalPrice já é o preço de UMA unidade (total = totalPrice * quantity)
+        item.totalPrice.toFixed(2), // Valor unitário
+        (item.totalPrice * item.quantity).toFixed(2), // Subtotal do item
         orderData.address?.street || "",
         orderData.address?.number || "",
         orderData.address?.neighborhood || "",

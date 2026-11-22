@@ -1,73 +1,82 @@
 import Image from "next/image"
-import { Star } from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
+import { CalendarClock, MapPin, Paintbrush, Truck } from "lucide-react"
 
-interface ShopHeaderProps {
-  name: string
-  rating: number
-  imageUrl: string
-  logoUrl?: string
-}
+const ADDRESS = "R. Barão de Melgaço, 773 - Universitário, Corumbá - MS"
 
-export function ShopHeader({ name, rating, imageUrl, logoUrl }: ShopHeaderProps) {
-  const fullStars = Math.floor(rating)
-  const hasHalfStar = rating % 1 >= 0.5
+// Borda "escorrendo" (cobertura pingando). viewBox 400x40: [centro x, comprimento da gota]
+const DRIPS = [
+  [28, 18],
+  [78, 32],
+  [140, 20],
+  [200, 36],
+  [262, 22],
+  [322, 30],
+  [376, 16],
+]
+const R = 7 // raio da ponta da gota
+const BASE = 10 // altura da faixa contínua antes das gotas
 
+const dripPath =
+  "M0,0 H400 V" +
+  BASE +
+  DRIPS.slice()
+    .reverse()
+    .map(
+      ([cx, len]) =>
+        ` L${cx + R + 8},${BASE} Q${cx + R},${BASE} ${cx + R},${BASE + 6} V${len - R}` +
+        ` A${R},${R} 0 0 1 ${cx - R},${len - R} V${BASE + 6} Q${cx - R},${BASE} ${cx - R - 8},${BASE}`,
+    )
+    .join("") +
+  ` L0,${BASE} Z`
+
+// Fundo = cor do fundo do logo (#FAEEE4), assim o logo "some" no header; marrom = cor do letreiro
+export function ShopHeader() {
   return (
-    <div className="relative">
-      {/* Background Image */}
-      <div className="w-full h-48 relative overflow-hidden">
-        <Image
-          src={imageUrl || "/placeholder.svg?height=400&width=800"}
-          alt={name}
-          fill
-          className="object-cover brightness-75"
-          priority
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/30"></div>
+    <header className="text-[#682310]">
+      <div className="bg-[#FAEEE4]">
+        <div className="mx-auto max-w-lg px-4 pb-4 pt-4 text-center">
+          <h1 className="sr-only">Mãos de Fada Cake</h1>
+          <Image
+            src="/logo-retro.png"
+            alt="Mãos de Fada Cake"
+            width={378}
+            height={327}
+            priority
+            className="mx-auto mb-4 mt-2 h-auto w-52"
+          />
+
+          <a
+            href={`https://maps.google.com/?q=${encodeURIComponent(ADDRESS)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-sm underline-offset-2 hover:underline"
+          >
+            <MapPin className="h-4 w-4 shrink-0" />
+            {ADDRESS}
+          </a>
+
+          <ul className="mt-4 flex flex-wrap justify-center gap-2 text-xs font-medium">
+            {[
+              { icon: Truck, text: "Entrega ou retirada" },
+              { icon: Paintbrush, text: "Bolos personalizados" },
+              { icon: CalendarClock, text: "Encomende com 1 dia de antecedência" },
+            ].map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5">
+                <Icon className="h-3.5 w-3.5" />
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
-
-      {/* Shop Info Card */}
-      <div className="absolute bottom-0 left-0 right-0 translate-y-1/2 px-4">
-        <Card className="border-none shadow-lg">
-          <CardContent className="p-6">
-            <div className="flex flex-col items-center">
-              <Avatar className="w-30 h-30 -mt-16 border-4 border-white shadow-md">
-                <AvatarImage src={logoUrl} alt={name} />
-                <AvatarFallback className="bg-rose-100 text-rose-500 text-xl font-semibold">
-                  {name.substring(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-
-              <h1 className="text-2xl font-bold mt-3 text-rose-800">{name}</h1>
-
-              <div className="flex items-center mt-1 gap-1">
-                <Badge variant="secondary" className="bg-rose-50 text-rose-700 hover:bg-rose-100">
-                  <span className="font-medium">{rating.toFixed(1)}</span>
-                  <div className="flex ml-1">
-                    {[...Array(5)].map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`w-3 h-3 ${
-                          i < fullStars || (i === fullStars && hasHalfStar)
-                            ? "fill-amber-400 text-amber-400"
-                            : "text-gray-300"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </Badge>
-              </div>
-              <p className="text-gray-500 text-sm mt-2 text-center">
-              R. Barão de Melgaço, 773 - Universitário, Corumbá - MS
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+      <svg
+        aria-hidden
+        viewBox="0 0 400 40"
+        preserveAspectRatio="none"
+        className="-mt-px block h-9 w-full drop-shadow-[0_2px_1.5px_rgb(107_42_15/0.15)]"
+      >
+        <path d={dripPath} fill="#FAEEE4" />
+      </svg>
+    </header>
   )
 }
-

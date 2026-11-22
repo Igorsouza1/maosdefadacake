@@ -5,22 +5,20 @@ interface ProductCustomMessageProps {
   setCustomMessage: (message: string) => void
 }
 
-export function ProductCustomMessage({ 
-  customMessage, 
-  setCustomMessage 
-}: ProductCustomMessageProps) {
+export function ProductCustomMessage({ customMessage, setCustomMessage }: ProductCustomMessageProps) {
   return (
-    <div>
-      <div className="bg-rose-400 text-white py-3 px-4">
-        <h3 className="font-medium">Observação</h3>
-      </div>
-      <div className="bg-white py-3 px-4">
-        <Textarea
-          value={customMessage}
-          onChange={(e) => setCustomMessage(e.target.value)}
-          className="resize-none border-gray-200 w-full"
-        />
-      </div>
-    </div>
+    <section className="px-4 py-5">
+      <label htmlFor="custom-message" className="mb-3 flex items-center justify-between">
+        <span className="font-semibold text-gray-900">Observação</span>
+        <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-medium text-rose-700">Opcional</span>
+      </label>
+      <Textarea
+        id="custom-message"
+        value={customMessage}
+        onChange={(e) => setCustomMessage(e.target.value)}
+        placeholder="Ex.: escrever Parabéns, Ana! no bolo"
+        className="resize-none rounded-xl border-2 border-gray-200 bg-white"
+      />
+    </section>
   )
 }

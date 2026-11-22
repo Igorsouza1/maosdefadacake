@@ -39,47 +39,31 @@ export function useProductCustomization(product: Product) {
     return Math.max(0, fillingLayers - totalSelectedFillings)
   }, [fillingLayers, totalSelectedFillings])
 
-  // Verificar se o formulário é válido
-  const isFormValid = useMemo(() => {
-    if (!product?.customizationOptions) return true
+  // Primeira etapa obrigatória ainda não preenchida (na ordem da tela), ou null se está tudo certo
+  const missingStep = useMemo(() => {
+    if (!product?.customizationOptions) return null
 
-    // Verificar se todos os recheios foram selecionados
-    if (
-      totalSelectedFillings < fillingLayers &&
-      product.customizationOptions.some((opt) => opt.type === "simpleFilling" || opt.type === "gourmetFilling")
-    ) {
-      return false
-    }
-
-    // Verificar outras opções obrigatórias
-    const missingRequired = product.customizationOptions.filter((option) => {
-      // Pular opções que dependem de outras seleções
-      if (option.dependsOn) {
-        const dependencyType = option.dependsOn.type
-        const dependencyValue = option.dependsOn.value
-        const currentValue = customizations[dependencyType] as string
-
-        // Se a dependência não for satisfeita, não é obrigatório
-        if (currentValue !== dependencyValue) {
-          return false
-        }
-      }
+    const missing = product.customizationOptions.find((option) => {
+      // Opção escondida (dependência não satisfeita) não é obrigatória
+      if (option.dependsOn && customizations[option.dependsOn.type] !== option.dependsOn.value) return false
 
       if (option.type === "simpleFilling" || option.type === "gourmetFilling") {
-        // Verificar se pelo menos um recheio foi selecionado
-        return totalSelectedFillings === 0
+        return totalSelectedFillings < fillingLayers
       }
 
-      // Para todas as outras opções, incluindo "filling" do bolo vulcão
-      return (
-        option.required &&
-        (!customizations[option.type] ||
-          (Array.isArray(customizations[option.type]) && (customizations[option.type] as string[]).length === 0))
-      )
+      const value = customizations[option.type]
+      return option.required && (!value || (Array.isArray(value) && value.length === 0))
     })
 
-    return missingRequired.length === 0
+    if (!missing) return null
+    if (missing.type === "simpleFilling" || missing.type === "gourmetFilling") {
+      const left = fillingLayers - totalSelectedFillings
+      return left === 1 ? "Escolha 1 recheio" : `Escolha ${left} recheios`
+    }
+    return missing.label.startsWith("Escolha") ? missing.label : `Escolha: ${missing.label}`
   }, [product, customizations, totalSelectedFillings, fillingLayers])
+
+  const isFormValid = missingStep === null
 
   // Verificar se o produto tem entrega gratuita
   const hasFreeDelivery = useMemo(() => {
@@ -297,7 +281,11 @@ export function useProductCustomization(product: Product) {
     if (isSelected) {
       // Se estamos tentando adicionar um recheio
       if (totalSelectedFillings >= fillingLayers) {
-        // Já atingimos o limite de recheios
+        // Só cabe 1 recheio: trocar é o que a pessoa quer, sem precisar desmarcar antes
+        if (fillingLayers === 1) {
+          setSelectedFillings({ simple: [], gourmet: [], [fillingType]: [fillingId] } as typeof selectedFillings)
+          return true
+        }
         toast.error(`Você já selecionou ${fillingLayers} recheio(s)`, {
           description: "Remova um recheio antes de adicionar outro",
           duration: 3000,
@@ -331,6 +319,7 @@ export function useProductCustomization(product: Product) {
     totalSelectedFillings,
     remainingFillings,
     isFormValid,
+    missingStep,
     hasFreeDelivery,
     hasFreeTopper,
     setCustomMessage,

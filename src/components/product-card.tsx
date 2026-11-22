@@ -15,6 +15,7 @@ interface ProductCardProps {
   onAddToCart?: () => void
   onToggleFavorite: () => void
   isFavorite: boolean
+  badge?: string
 }
 
 export function ProductCard({
@@ -25,6 +26,7 @@ export function ProductCard({
   description,
   onToggleFavorite,
   isFavorite,
+  badge,
 }: ProductCardProps) {
   return (
     <Card className="overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-500 hover:-translate-y-1 mb-4 group flex flex-col rounded-2xl bg-white ">
@@ -48,6 +50,12 @@ export function ProductCard({
           </div>
         )}
         
+        {badge && (
+          <span className="absolute top-3 left-3 z-10 rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-amber-950 shadow-sm">
+            {badge}
+          </span>
+        )}
+
         {/* Subtle gradient so the heart button always remains visible overlaying the image */}
         <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
 
@@ -63,7 +71,7 @@ export function ProductCard({
             onToggleFavorite()
           }}
         >
-          <Heart className={`w-5 h-5 transition-transform duration-300 ${isFavorite ? "fill-rose-500 scale-110" : "scale-100"}`} />
+          <Heart className={`w-5 h-5 transition-transform duration-300 ${isFavorite ? "fill-cherry-500 scale-110" : "scale-100"}`} />
         </Button>
       </div>
       
@@ -88,7 +96,7 @@ export function ProductCard({
         <Link href={`/product/${id}`} className="z-10">
           <Button 
             size="icon" 
-            className="rounded-full bg-rose-500 hover:bg-rose-600 text-white shadow-md hover:shadow-lg transition-all duration-300 hover:scale-110 h-12 w-12"
+            className="rounded-full bg-cherry-500 hover:bg-cherry-600 text-white shadow-md hover:shadow-lg transition-all duration-300 hover:scale-110 h-12 w-12"
           >
             <Plus className="w-6 h-6" />
           </Button>

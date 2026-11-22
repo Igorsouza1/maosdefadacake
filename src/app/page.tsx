@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { ShopHeader } from "@/components/shop-header";
-import { ServiceButtons } from "@/components/service-buttons";
+import { KitFestaCard } from "@/components/kit-festa";
 import { ProductCard } from "@/components/product-card";
 import { CartSheet } from "@/components/cart-sheet";
-import { categories, getProductsByCategory } from "@/data/products";
+import { categories } from "@/data/products";
+import { useProducts } from "@/context/products-context";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useCart } from "@/context/cart-context";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,18 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Filtrar produtos com base na categoria, favoritos e pesquisa
-  const filteredProducts = getProductsByCategory(selectedCategory)
+  const products = useProducts();
+  // Histórico da planilha: mais pedidos primeiro (sort é estável, empate mantém a ordem do cadastro)
+  const byPopularity = (a: { orderCount?: number }, b: { orderCount?: number }) =>
+    (b.orderCount ?? 0) - (a.orderCount ?? 0);
+  const topIds = products
+    .filter((p) => (p.orderCount ?? 0) > 0)
+    .sort(byPopularity)
+    .slice(0, 2)
+    .map((p) => p.id);
+  const filteredProducts = [...products]
+    .sort(byPopularity)
+    .filter((product) => selectedCategory === "Todos" || product.category === selectedCategory)
     .filter((product) => {
       // Filtrar por favoritos se necessário
       if (showOnlyFavorites) {
@@ -68,14 +80,9 @@ export default function Home() {
 
   return (
     <main className="pb-24 bg-gray-50 min-h-screen">
-      <ShopHeader
-        name="Mãos de Fada Cake"
-        rating={5.0}
-        imageUrl="/bolo-andar1.jpeg"
-        logoUrl="/logo.jpg"
-      />
+      <ShopHeader />
 
-      <ServiceButtons />
+      {!showOnlyFavorites && !searchQuery && <KitFestaCard products={products} />}
 
       <div className="mt-6 px-4">
         <div className="flex items-center justify-between mb-4">
@@ -93,7 +100,7 @@ export default function Home() {
             >
               <Heart
                 className={`w-5 h-5 ${
-                  showOnlyFavorites ? "fill-rose-500" : ""
+                  showOnlyFavorites ? "fill-cherry-500" : ""
                 }`}
               />
             </Button>
@@ -158,7 +165,7 @@ export default function Home() {
         {showOnlyFavorites && (
           <div className="mt-4 mb-2">
             <h3 className="text-lg font-medium text-rose-700 flex items-center">
-              <Heart className="w-4 h-4 mr-2 fill-rose-500" />
+              <Heart className="w-4 h-4 mr-2 fill-cherry-500" />
               Meus Favoritos
             </h3>
           </div>
@@ -187,6 +194,7 @@ export default function Home() {
               onAddToCart={() => {}} // Função vazia, já que estamos usando Link diretamente
               onToggleFavorite={() => toggleFavorite(product.id)}
               isFavorite={isFavorite(product.id)}
+              badge={topIds.includes(product.id) ? "Mais pedido" : undefined}
             />
           ))
         ) : (
@@ -202,17 +210,19 @@ export default function Home() {
         )}
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 p-4 flex justify-between items-center pointer-events-none">
-        {/* Adicione pointer-events-none aqui */}
-        <div className="bg-white border-t border-gray-200 shadow-lg p-4 rounded-lg pointer-events-auto">
-          {/* Adicione pointer-events-auto e estilização aqui */}
-          <p className="text-sm text-gray-500">Total do Pedido</p>
-          <p className="font-bold text-rose-800 text-lg">
-            R$ {totalPrice.toFixed(2).replace(".", ",")}
-          </p>
-        </div>
-        <div className="pointer-events-auto">
-          {/* Adicione pointer-events-auto aqui */}
+      {/* z-30: fica acima dos botões dos cards (z-10) ao rolar */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 p-4 flex justify-between items-center pointer-events-none">
+        {items.length > 0 ? (
+          <div className="bg-white border border-gray-200 shadow-lg px-4 py-2 rounded-xl pointer-events-auto">
+            <p className="text-xs text-gray-500">Total do Pedido</p>
+            <p className="font-bold text-rose-800 text-lg">
+              R$ {totalPrice.toFixed(2).replace(".", ",")}
+            </p>
+          </div>
+        ) : (
+          <span />
+        )}
+        <div className="pointer-events-auto shadow-lg rounded-full">
           <CartSheet
             cart={items}
             onUpdateQuantity={updateQuantity}
