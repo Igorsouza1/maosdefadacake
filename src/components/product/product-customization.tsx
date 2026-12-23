@@ -124,7 +124,7 @@ export function ProductCustomization({
               : "Escolha 1 recheio, simples ou gourmet."}
           </p>
         )}
-        <div className="space-y-2">
+        <div className={cn("grid gap-2", isSimple && "lg:grid-cols-2")}>
           {option.options.map((item) => {
             const selected = selectedIds.includes(item.id)
             return (
@@ -181,7 +181,7 @@ export function ProductCustomization({
         status={option.required ? (done ? "Escolhido" : "Obrigatório") : "Opcional"}
         done={option.required && done}
       />
-      <div className="space-y-2">
+      <div className="grid gap-2 lg:grid-cols-2">
         {option.options.map((item) => (
           <OptionRow
             key={item.id}

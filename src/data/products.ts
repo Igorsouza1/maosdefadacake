@@ -1,3 +1,6 @@
+// Última cópia dos preços da planilha, gerada por scripts/sync-prices.mjs. Não editar à mão.
+import fallbackPrices from "./fallback-prices.json"
+
 // Adicione esta interface para a configuração de quantidade
 export interface QuantityConfig {
   minQuantity: number
@@ -108,7 +111,7 @@ const simpleFillingOptions: ProductOption[] = [
   { id: "leiteninho", name: "Leite Ninho", price: 0 },
   { id: "chocolate", name: "Chocolate", price: 0 },
   { id: "morangoaoleite", name: "Morango ao Leite", price: 0 },
-  { id: "maracujaaoleite", name: "Moracujá ao Leite", price: 0 },
+  { id: "maracujaaoleite", name: "Maracujá ao Leite", price: 0 },
 ]
 
 const gourmetFillingOptions: ProductOption[] = [
@@ -629,9 +632,9 @@ export function priceKey(product: Product, option?: ProductCustomizationOption, 
   return list ? `${list}.${item.id}` : `${product.id}.${option.type}.${item.id}`
 }
 
-// Produtos com os preços da planilha por cima dos preços do código
+// Ordem: planilha ao vivo > última cópia da planilha > preço escrito neste arquivo
 export function withPrices(prices: Record<string, number>): Product[] {
-  const price = (key: string, fallback: number) => prices[key] ?? fallback
+  const price = (key: string, fallback: number) => prices[key] ?? (fallbackPrices as Record<string, number>)[key] ?? fallback
   return products.map((product) => ({
     ...product,
     price: price(priceKey(product), product.price),

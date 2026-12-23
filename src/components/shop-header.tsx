@@ -34,7 +34,7 @@ export function ShopHeader() {
   return (
     <header className="text-[#682310]">
       <div className="bg-[#FAEEE4]">
-        <div className="mx-auto max-w-lg px-4 pb-4 pt-4 text-center">
+        <div className="mx-auto max-w-lg px-4 pb-4 pt-4 text-center lg:flex lg:max-w-6xl lg:items-center lg:justify-between lg:px-6 lg:pb-2 lg:text-right">
           <h1 className="sr-only">Mãos de Fada Cake</h1>
           <Image
             src="/logo-retro.png"
@@ -42,9 +42,10 @@ export function ShopHeader() {
             width={378}
             height={327}
             priority
-            className="mx-auto mb-4 mt-2 h-auto w-52"
+            className="mx-auto mb-4 mt-2 h-auto w-52 lg:m-0 lg:w-40"
           />
 
+          <div>
           <a
             href={`https://maps.google.com/?q=${encodeURIComponent(ADDRESS)}`}
             target="_blank"
@@ -55,7 +56,7 @@ export function ShopHeader() {
             {ADDRESS}
           </a>
 
-          <ul className="mt-4 flex flex-wrap justify-center gap-2 text-xs font-medium">
+          <ul className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-end text-xs font-medium">
             {[
               { icon: Truck, text: "Entrega ou retirada" },
               { icon: Paintbrush, text: "Bolos personalizados" },
@@ -67,16 +68,22 @@ export function ShopHeader() {
               </li>
             ))}
           </ul>
+          </div>
         </div>
       </div>
-      <svg
-        aria-hidden
-        viewBox="0 0 400 40"
-        preserveAspectRatio="none"
-        className="-mt-px block h-9 w-full drop-shadow-[0_2px_1.5px_rgb(107_42_15/0.15)]"
-      >
-        <path d={dripPath} fill="#FAEEE4" />
-      </svg>
+      {/* Tela larga repete o desenho, para as gotas não ficarem esticadas */}
+      <div aria-hidden className="-mt-px flex drop-shadow-[0_2px_1.5px_rgb(107_42_15/0.15)]">
+        {["", "hidden lg:block", "hidden lg:block"].map((visibility, i) => (
+          <svg
+            key={i}
+            viewBox="0 0 400 40"
+            preserveAspectRatio="none"
+            className={`h-9 min-w-0 flex-1 ${visibility}`}
+          >
+            <path d={dripPath} fill="#FAEEE4" />
+          </svg>
+        ))}
+      </div>
     </header>
   )
 }

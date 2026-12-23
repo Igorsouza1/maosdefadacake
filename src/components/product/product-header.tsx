@@ -10,7 +10,7 @@ interface ProductHeaderProps {
 
 export function ProductHeader({ product, isFavorite, onToggleFavorite }: ProductHeaderProps) {
   return (
-    <div className="py-4 px-4 bg-white">
+    <div className="py-4 px-4 bg-white lg:mt-4 lg:rounded-2xl">
       <div className="flex justify-between items-start">
         <div>
           <h1 className="text-2xl font-bold text-rose-800">{product.name}</h1>

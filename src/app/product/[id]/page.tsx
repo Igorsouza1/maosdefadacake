@@ -179,7 +179,10 @@ export default function ProductPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-36">
+    <div className="min-h-screen bg-gray-50 pb-36 lg:pb-0">
+      <div className="mx-auto lg:grid lg:max-w-6xl lg:grid-cols-2 lg:items-start lg:gap-8 lg:px-6 lg:pt-8">
+      {/* Computador: foto e descrição ficam paradas à esquerda, escolhas rolam à direita */}
+      <div className="lg:sticky lg:top-8">
       {/* Imagem do produto */}
       <ProductImage
         imageUrl={product.imageUrl}
@@ -198,6 +201,9 @@ export default function ProductPage() {
         onToggleFavorite={() => toggleFavorite(product.id)}
       />
 
+      </div>
+
+      <div>
       {/* Bloco de seleção de quantidade (apenas para produtos com quantityConfig) */}
       {product.quantityConfig && (
         <ProductQuantitySection
@@ -207,7 +213,7 @@ export default function ProductPage() {
       )}
 
       {/* Opções de personalização, agrupadas por assunto (na ordem do cadastro dentro de cada grupo) */}
-      <div className="mx-auto w-full max-w-lg">
+      <div className="mx-auto w-full max-w-lg lg:max-w-none">
         {(showGroups ? OPTION_GROUPS : [""]).map((group, i) => {
           const visible = (product.customizationOptions ?? []).filter(
             (option) =>
@@ -246,6 +252,8 @@ export default function ProductPage() {
 
       {/* Barra de rodapé com o total e botão de adicionar à sacola */}
       <OrderFooter totalPrice={totalPrice} onAddToCart={handleAddToCart} missingStep={missingStep} />
+      </div>
+      </div>
 
       <CompletePartySheet
         open={upsellOpen}

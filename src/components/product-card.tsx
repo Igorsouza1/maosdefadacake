@@ -29,7 +29,7 @@ export function ProductCard({
   badge,
 }: ProductCardProps) {
   return (
-    <Card className="overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-500 hover:-translate-y-1 mb-4 group flex flex-col rounded-2xl bg-white ">
+    <Card className="overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-500 hover:-translate-y-1 group flex flex-col rounded-2xl bg-white ">
       <div className="relative w-full aspect-square overflow-hidden bg-rose-50/50">
         {imageUrl ? (
           <Image 

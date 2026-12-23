@@ -24,10 +24,14 @@ interface OrderData {
   date: string // Esperamos a data já formatada como string
   time: string
   address: Address | null
+  customer?: { name: string; phone: string }
   items: OrderItem[]
   totalPrice: number
   deliveryFee: number
 }
+
+// Texto digitado pelo cliente: não deixa a planilha interpretar como fórmula
+const plain = (value = "") => (/^\s*[=+\-@]/.test(value) ? `'${value}` : value)
 
 export async function POST(request: Request) {
   try {
@@ -68,15 +72,18 @@ export async function POST(request: Request) {
         item.product.name,
         item.quantity,
         customizationsText,
-        item.customMessage || "",
+        plain(item.customMessage),
         // No carrinho, item.totalPrice já é o preço de UMA unidade (total = totalPrice * quantity)
         item.totalPrice.toFixed(2), // Valor unitário
         (item.totalPrice * item.quantity).toFixed(2), // Subtotal do item
-        orderData.address?.street || "",
-        orderData.address?.number || "",
-        orderData.address?.neighborhood || "",
-        orderData.address?.complement || "",
+        plain(orderData.address?.street),
+        plain(orderData.address?.number),
+        plain(orderData.address?.neighborhood),
+        plain(orderData.address?.complement),
         (orderData.totalPrice + orderData.deliveryFee).toFixed(2), // Total do Pedido
+        // Sempre no fim: a aba Vendas depende da posição das colunas anteriores
+        plain(orderData.customer?.name), // R
+        plain(orderData.customer?.phone), // S
       ]
     })
 

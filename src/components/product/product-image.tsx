@@ -20,11 +20,12 @@ export function ProductImage({
   onBack 
 }: ProductImageProps) {
   return (
-    <div className="relative h-80 w-full">
+    <div className="relative h-80 w-full overflow-hidden lg:h-[min(60vh,34rem)] lg:rounded-2xl">
       <Image
         src={imageUrl || "/placeholder.svg?height=400&width=800"}
         alt={name}
         fill
+        sizes="(min-width: 1024px) 560px, 100vw"
         className="object-cover"
         priority
       />

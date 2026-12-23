@@ -10,7 +10,8 @@ import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useCart } from "@/context/cart-context"
 import { toast } from "sonner"
-import { cn } from "@/lib/utils"
+import { cn, formatPhone } from "@/lib/utils"
+import { Input } from "@/components/ui/input"
 import { AddressDialog, type Address } from "@/components/address-dialog"
 
 // ========================= CONSTANTES =========================
@@ -25,6 +26,7 @@ const PICKUP_HOURS = ["11:00", "12:00", "15:00", "18:00", "19:00"]
 
 const ADDRESS_STORAGE_KEY = "user-delivery-address"
 const DELIVERY_TYPE_STORAGE_KEY = "user-delivery-type"
+const CUSTOMER_STORAGE_KEY = "user-customer"
 
 // whatsapp:// abre o app direto (sem a página "Continuar para a conversa" do wa.me).
 // Se o app não existir (ex.: PC sem WhatsApp), nada acontece e a tela de "Falta só enviar!"
@@ -44,6 +46,8 @@ export default function CheckoutPage() {
   const [dateOpen, setDateOpen] = useState(false)
   const [address, setAddress] = useState<Address | null>(null)
   const [isAddressDialogOpen, setIsAddressDialogOpen] = useState(false)
+  const [name, setName] = useState("")
+  const [phone, setPhone] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   // Pedido finalizado: guarda a mensagem para reenviar/copiar se o WhatsApp não abrir
   const [sentMessage, setSentMessage] = useState<string | null>(null)
@@ -69,13 +73,16 @@ export default function CheckoutPage() {
     if (cartEmpty) router.replace("/")
   }, [cartEmpty, router])
 
-  // Carrega o que a pessoa usou da última vez (endereço e forma de receber)
+  // Carrega o que a pessoa usou da última vez (endereço, forma de receber, nome e telefone)
   useEffect(() => {
     try {
       const storedAddress = localStorage.getItem(ADDRESS_STORAGE_KEY)
       if (storedAddress) setAddress(JSON.parse(storedAddress))
       const storedType = localStorage.getItem(DELIVERY_TYPE_STORAGE_KEY)
       if (storedType === "delivery" || storedType === "pickup") setDeliveryType(storedType)
+      const storedCustomer = JSON.parse(localStorage.getItem(CUSTOMER_STORAGE_KEY) ?? "{}")
+      setName(storedCustomer.name ?? "")
+      setPhone(storedCustomer.phone ?? "")
     } catch (error) {
       console.error("Erro ao carregar dados salvos:", error)
     }
@@ -112,6 +119,8 @@ export default function CheckoutPage() {
     const formattedDate = format(date, "dd/MM/yyyy", { locale: ptBR })
 
     let message = `*NOVO PEDIDO - MÃOS DE FADA CAKE*\n\n`
+    message += `*Nome:* ${name.trim()}\n`
+    message += `*Telefone:* ${phone}\n`
     message += `*Tipo de Entrega:* ${deliveryType === "delivery" ? "Entrega" : "Retirada na Loja"}\n`
     message += `*Data:* ${formattedDate}\n`
     message += `*Horário:* ${time}\n\n`
@@ -172,6 +181,9 @@ export default function CheckoutPage() {
     return message
   }
 
+  // DDD + 8 ou 9 dígitos
+  const phoneValid = phone.replace(/\D/g, "").length >= 10
+
   const handleFinishOrder = () => {
     if (!date) {
       toast.error("Por favor, selecione uma data para o pedido")
@@ -185,6 +197,17 @@ export default function CheckoutPage() {
       toast.error("Por favor, adicione um endereço de entrega")
       return
     }
+    if (!name.trim()) {
+      toast.error("Por favor, informe seu nome")
+      return
+    }
+    if (!phoneValid) {
+      toast.error("Por favor, informe seu WhatsApp com DDD")
+      return
+    }
+    try {
+      localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify({ name: name.trim(), phone }))
+    } catch {}
 
     setIsSubmitting(true)
     const message = formatWhatsAppMessage()
@@ -198,6 +221,7 @@ export default function CheckoutPage() {
         date: format(date, "dd/MM/yyyy"),
         time,
         address,
+        customer: { name: name.trim(), phone },
         items,
         totalPrice,
         deliveryFee,
@@ -265,13 +289,17 @@ export default function CheckoutPage() {
         ? "Escolha o dia"
         : !time
           ? "Escolha o horário"
-          : null
+          : !name.trim()
+            ? "Informe seu nome"
+            : !phoneValid
+              ? "Informe seu WhatsApp"
+              : null
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-36">
+    <div className="min-h-screen bg-gray-50 pb-36 lg:pb-10">
       {/* Topo com voltar */}
       <header className="sticky top-0 z-10 bg-white border-b">
-        <div className="max-w-lg mx-auto flex items-center gap-2 px-2 h-14">
+        <div className="max-w-lg lg:max-w-5xl mx-auto flex items-center gap-2 px-2 h-14">
           <Button
             variant="ghost"
             size="icon"
@@ -284,7 +312,8 @@ export default function CheckoutPage() {
         </div>
       </header>
 
-      <div className="max-w-lg mx-auto px-4 pt-6 space-y-8">
+      <div className="lg:mx-auto lg:grid lg:max-w-5xl lg:grid-cols-[1fr_24rem] lg:items-start lg:gap-8 lg:px-4 lg:pt-8">
+      <div className="max-w-lg mx-auto px-4 pt-6 space-y-8 lg:mx-0 lg:max-w-none lg:rounded-2xl lg:bg-white lg:p-6 lg:shadow-sm">
         {/* 1. Como receber */}
         <section>
           <h2 className="font-semibold text-gray-900 mb-3">Como você quer receber?</h2>
@@ -393,11 +422,61 @@ export default function CheckoutPage() {
             ))}
           </div>
         </section>
+
+        {/* 3. Quem */}
+        <section>
+          <h2 className="font-semibold text-gray-900 mb-3">Quem está pedindo?</h2>
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="customer-name" className="mb-1 block text-sm text-gray-600">
+                Nome
+              </label>
+              <Input
+                id="customer-name"
+                autoComplete="name"
+                maxLength={80}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="h-12 rounded-xl bg-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="customer-phone" className="mb-1 block text-sm text-gray-600">
+                WhatsApp com DDD
+              </label>
+              <Input
+                id="customer-phone"
+                type="tel"
+                autoComplete="tel-national"
+                placeholder="(67) 99999-9999"
+                value={phone}
+                onChange={(e) => setPhone(formatPhone(e.target.value))}
+                className="h-12 rounded-xl bg-white"
+              />
+            </div>
+          </div>
+        </section>
       </div>
 
-      {/* Rodapé: total + ação principal */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
-        <div className="max-w-lg mx-auto p-4 space-y-3">
+      {/* Celular: rodapé fixo com total + ação. Computador: cartão ao lado, com os itens */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-[0_-4px_12px_rgba(0,0,0,0.05)] lg:sticky lg:top-22 lg:bottom-auto lg:rounded-2xl lg:border-0 lg:shadow-sm">
+        <div className="max-w-lg mx-auto p-4 space-y-3 lg:p-6">
+          <div className="hidden lg:block">
+            <h2 className="font-semibold text-gray-900">Seu pedido</h2>
+            <ul className="mt-3 max-h-[45vh] divide-y divide-gray-100 overflow-auto border-b border-gray-100">
+              {items.map((item, i) => (
+                <li key={i} className="flex justify-between gap-3 py-3 text-sm">
+                  <div>
+                    <p className="font-medium">
+                      {item.quantity}x {item.product.name}
+                    </p>
+                    <p className="text-gray-500">{item.customizations?.map((c) => c.value).join(", ")}</p>
+                  </div>
+                  <span className="shrink-0">{money(item.totalPrice * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
           <div className="flex items-baseline justify-between">
             <span className="text-sm text-gray-500">
               Total{" "}
@@ -414,6 +493,7 @@ export default function CheckoutPage() {
             {missing ?? "Enviar pedido pelo WhatsApp"}
           </Button>
         </div>
+      </div>
       </div>
 
       <AddressDialog

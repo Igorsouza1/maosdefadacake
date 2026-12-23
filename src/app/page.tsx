@@ -82,6 +82,7 @@ export default function Home() {
     <main className="pb-24 bg-gray-50 min-h-screen">
       <ShopHeader />
 
+      <div className="mx-auto max-w-6xl">
       {!showOnlyFavorites && !searchQuery && <KitFestaCard products={products} />}
 
       <div className="mt-6 px-4">
@@ -183,7 +184,8 @@ export default function Home() {
 
       <div className="px-4 mt-6">
         {filteredProducts.length > 0 ? (
-          filteredProducts.map((product) => (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+          {filteredProducts.map((product) => (
             <ProductCard
               key={product.id}
               id={product.id}
@@ -196,7 +198,8 @@ export default function Home() {
               isFavorite={isFavorite(product.id)}
               badge={topIds.includes(product.id) ? "Mais pedido" : undefined}
             />
-          ))
+          ))}
+          </div>
         ) : (
           <div className="text-center py-8">
             <p className="text-gray-500">
@@ -210,8 +213,10 @@ export default function Home() {
         )}
       </div>
 
+      </div>
+
       {/* z-30: fica acima dos botões dos cards (z-10) ao rolar */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 p-4 flex justify-between items-center pointer-events-none">
+      <div className="fixed bottom-0 inset-x-0 mx-auto max-w-6xl z-30 p-4 flex justify-between items-center pointer-events-none">
         {items.length > 0 ? (
           <div className="bg-white border border-gray-200 shadow-lg px-4 py-2 rounded-xl pointer-events-auto">
             <p className="text-xs text-gray-500">Total do Pedido</p>
