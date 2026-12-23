@@ -5,15 +5,24 @@ import { ProductsProvider } from "@/context/products-context"
 import type { Metadata } from "next"
 import { Inter } from 'next/font/google'
 import "./globals.css"
+import { SITE_URL, STORE_NAME } from "@/data/store"
 import { Analytics } from "@vercel/analytics/next"
 import { google } from "googleapis"
 import { unstable_cache } from "next/cache"
 
 const inter = Inter({ subsets: ["latin"] })
 
+const title = `Bolos personalizados em Corumbá - MS | ${STORE_NAME}`
+const description =
+  "Bolos de aniversário e casamento, docinhos e cupcakes por encomenda em Corumbá - MS. Monte o seu bolo, veja o preço na hora e peça pelo WhatsApp, com entrega ou retirada."
+
 export const metadata: Metadata = {
-  title: "Mãos de Fada Cake",
-  description: "Confeitaria artesanal com bolos e doces especiais",
+  metadataBase: new URL(SITE_URL),
+  title: { default: title, template: `%s | ${STORE_NAME}` },
+  description,
+  alternates: { canonical: "/" },
+  // Prévia ao compartilhar o link no WhatsApp, Instagram etc.
+  openGraph: { title, description, url: "/", siteName: STORE_NAME, locale: "pt_BR", type: "website", images: ["/bolo-andar-1.jpeg"] },
 }
 
 // Páginas estáticas são regeradas a cada 5 min pra pegar preço novo

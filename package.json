@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
+    "briefing": "node scripts/briefing.mjs",
     "sync-prices": "node scripts/sync-prices.mjs",
     "prebuild": "npm run sync-prices",
     "build": "next build",

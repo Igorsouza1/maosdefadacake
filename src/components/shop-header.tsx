@@ -1,7 +1,6 @@
 import Image from "next/image"
 import { CalendarClock, MapPin, Paintbrush, Truck } from "lucide-react"
-
-const ADDRESS = "R. Barão de Melgaço, 773 - Universitário, Corumbá - MS"
+import { ADDRESS, STORE_JSON_LD, STORE_NAME } from "@/data/store"
 
 // Borda "escorrendo" (cobertura pingando). viewBox 400x40: [centro x, comprimento da gota]
 const DRIPS = [
@@ -33,12 +32,13 @@ const dripPath =
 export function ShopHeader() {
   return (
     <header className="text-[#682310]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STORE_JSON_LD) }} />
       <div className="bg-[#FAEEE4]">
         <div className="mx-auto max-w-lg px-4 pb-4 pt-4 text-center lg:flex lg:max-w-6xl lg:items-center lg:justify-between lg:px-6 lg:pb-2 lg:text-right">
-          <h1 className="sr-only">Mãos de Fada Cake</h1>
+          <h1 className="sr-only">{STORE_NAME}: bolos personalizados em Corumbá - MS</h1>
           <Image
             src="/logo-retro.png"
-            alt="Mãos de Fada Cake"
+            alt={STORE_NAME}
             width={378}
             height={327}
             priority

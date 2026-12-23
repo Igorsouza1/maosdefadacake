@@ -79,17 +79,17 @@ const cakesizeRedondo: ProductOption[] = [
 
 const cakeSizeRetangular: ProductOption[] = [
   { id: "small", name: "25x20cm (25 a 30 fatias)", price: 200 },
-  { id: "medium", name: "33x25 (40 a 50 fatias", price: 300 },
+  { id: "medium", name: "33x25 (40 a 50 fatias)", price: 300 },
   { id: "large", name: "40x25 (60 a 70 fatias)", price: 350 },
 ]
 
 const cakeSizeMetro: ProductOption[] = [
-  { id: "meiometro", name: "Meio Metro (100 a 110 fatias", price: 600 },
+  { id: "meiometro", name: "Meio Metro (100 a 110 fatias)", price: 600 },
   { id: "ummetro", name: "Um metro (200 fatias)", price: 900 },
 ]
 
 const cakeSizeAndar: ProductOption[] = [
-  { id: "doisandares", name: "2 Andares (65 a 70 fatias", price: 450 },
+  { id: "doisandares", name: "2 Andares (65 a 70 fatias)", price: 450 },
   { id: "tresandares", name: "3 Andares (100 Fatias)", price: 750 },
 ]
 

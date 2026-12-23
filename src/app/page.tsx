@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ShopHeader } from "@/components/shop-header";
 import { KitFestaCard } from "@/components/kit-festa";
 import { ProductCard } from "@/components/product-card";
@@ -88,7 +89,10 @@ export default function Home() {
       <div className="mt-6 px-4">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-bold text-rose-800">Menu</h2>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            <Link href="/precos" className="text-sm font-medium text-rose-600 underline-offset-2 hover:underline">
+              Tabela de preços
+            </Link>
             <Button
               variant="ghost"
               size="icon"

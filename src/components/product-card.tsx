@@ -93,7 +93,7 @@ export function ProductCard({
             R$ {price.toFixed(2).replace(".", ",")}
           </p>
         </div>
-        <Link href={`/product/${id}`} className="z-10">
+        <Link href={`/product/${id}`} aria-label={`Montar ${name}`} className="z-10">
           <Button 
             size="icon" 
             className="rounded-full bg-cherry-500 hover:bg-cherry-600 text-white shadow-md hover:shadow-lg transition-all duration-300 hover:scale-110 h-12 w-12"

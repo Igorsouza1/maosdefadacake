@@ -11,11 +11,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useCart } from "@/context/cart-context"
 import { toast } from "sonner"
 import { cn, formatPhone } from "@/lib/utils"
+import { ADDRESS, DELIVERY_FEE } from "@/data/store"
 import { Input } from "@/components/ui/input"
 import { AddressDialog, type Address } from "@/components/address-dialog"
 
 // ========================= CONSTANTES =========================
-const DELIVERY_FEE = 20.0
 const WHATSAPP_NUMBER = "5567996184308" // Apenas dígitos
 
 // Horários disponíveis para entrega
@@ -118,7 +118,7 @@ export default function CheckoutPage() {
 
     const formattedDate = format(date, "dd/MM/yyyy", { locale: ptBR })
 
-    let message = `*NOVO PEDIDO - MÃOS DE FADA CAKE*\n\n`
+    let message = `*NOVO PEDIDO - MÃOS DE FADA CAKES*\n\n`
     message += `*Nome:* ${name.trim()}\n`
     message += `*Telefone:* ${phone}\n`
     message += `*Tipo de Entrega:* ${deliveryType === "delivery" ? "Entrega" : "Retirada na Loja"}\n`
@@ -345,7 +345,7 @@ export default function CheckoutPage() {
             {deliveryType === "pickup" ? (
               <p className="flex items-start gap-2 text-sm text-gray-600">
                 <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-rose-500" />
-                R. Barão de Melgaço, 773 - Universitário, Corumbá - MS
+                {ADDRESS}
               </p>
             ) : address ? (
               <button
